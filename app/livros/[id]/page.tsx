@@ -28,18 +28,17 @@ export default async function PaginaLivro({ params }: { params: Promise<{ id: st
       {livro.notas.map(nota => <p key={nota} className="font-sans mt-3 text-sm leading-relaxed text-[var(--ink-light)]">{nota}</p>)}
     </header>
     {original && <section className="mb-6 rounded-xl border border-[var(--parchment-dark)] bg-[var(--surface)] p-5">
-      <h2 className="text-2xl">Leia e traduza aqui</h2>
+      <h2 className="text-2xl">Leia aqui</h2>
       <p className="font-sans text-sm mt-2 text-[var(--ink-light)]">Original em inglês e português lado a lado. Você pode usar o auxílio automático de leitura ou consultar a tradução revisada, quando publicada.</p>
       <div className="font-sans flex flex-wrap gap-4 mt-4">
         <Link href={`/livros/${id}/${original.slug}`} className="btn-primary inline-flex items-center min-h-11">Abrir leitura →</Link>
-        <Link href={`/admin/livros/${id}/${original.slug}`} className="inline-flex items-center min-h-11 text-sm text-[var(--gold)] underline">Editar minha tradução</Link>
       </div>
     </section>}
     <div className="grid md:grid-cols-2 gap-4 font-sans mb-8">
       <section className="rounded-xl border border-[var(--parchment-dark)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-medium">Leitura em português</h2>
-        <p className="text-sm text-[var(--ink-light)] mt-2">Edição e tradução da Verdades Vivas.</p>
-        <a href={livro.fontePortugues.url} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex mt-4">Ler na Verdades Vivas ↗</a>
+        <p className="text-sm text-[var(--ink-light)] mt-2">Consulte a edição em português disponível na fonte.</p>
+        <a href={livro.fontePortugues.url} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex mt-4">Consultar edição em português ↗</a>
       </section>
       <section className="rounded-xl border border-[var(--parchment-dark)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-medium">Referência em inglês</h2>
@@ -51,9 +50,9 @@ export default async function PaginaLivro({ params }: { params: Promise<{ id: st
     </div>
     {livro.indice.length > 0 && <section>
       <h2 className="text-2xl mb-3">Sumário em português</h2>
-      <p className="font-sans text-xs text-[var(--ink-light)] mb-4">Cada parte abre diretamente na Verdades Vivas, na ordem da edição.</p>
+      <p className="font-sans text-xs text-[var(--ink-light)] mb-4">Cada parte abre na fonte consultada, na ordem da edição.</p>
       <ol className="font-sans list-decimal pl-6 space-y-1">{livro.indice.map(parte => <li key={parte.url} className="pl-1"><a href={parte.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center py-2 text-sm underline text-[var(--gold)]">{parte.titulo} ↗</a></li>)}</ol>
     </section>}
-    <p className="font-sans text-xs leading-relaxed mt-8 pt-5 border-t border-[var(--parchment-dark)] text-[var(--ink-light)]">As fontes e as edições consultadas são identificadas acima. A leitura local usa somente texto do original histórico em inglês. Sua tradução permanece privada até você publicá-la no painel.</p>
+    <p className="font-sans text-xs leading-relaxed mt-8 pt-5 border-t border-[var(--parchment-dark)] text-[var(--ink-light)]">A leitura do original está disponível mesmo quando ainda não há tradução publicada.</p>
   </article>;
 }

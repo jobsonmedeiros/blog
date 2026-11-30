@@ -45,7 +45,6 @@ export default async function PaginaCapitulo({ params }: { params: Promise<Param
     return <article className="site-container py-6 sm:py-10">
       <nav className="font-sans flex flex-wrap gap-4 text-sm text-[var(--gold)] mb-5">
         <Link href={`/livros/${livroId}`} className="underline">← {livro.titulo}</Link>
-        <Link href={`/admin/livros/${livroId}/${capSlug}`} className="underline">Editar minha tradução</Link>
         <a href={capitulo.url} target="_blank" rel="noopener noreferrer" className="underline">Fonte em inglês ↗</a>
       </nav>
       <header className="mb-6"><h1 className="text-3xl sm:text-4xl leading-tight break-words">{publicado?.tituloRevisado || livro.titulo}</h1><p className="font-sans text-sm text-[var(--ink-light)] mt-2">{livro.autor}</p></header>
@@ -76,7 +75,7 @@ export default async function PaginaCapitulo({ params }: { params: Promise<Param
         <div className="flex flex-wrap gap-4 mt-3 font-sans text-xs text-[var(--gold)]">
           {livro.fontePortugues && (
             <a href={livro.fontePortugues.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-              Fonte: Verdades Vivas ↗
+              Edição consultada ↗
             </a>
           )}
           {livro.originais[0] && (
@@ -87,7 +86,7 @@ export default async function PaginaCapitulo({ params }: { params: Promise<Param
         </div>
         {!publicado && (
           <p className="font-sans text-xs mt-3 text-[var(--ink-light)] italic">
-            Texto importado da Verdades Vivas · ainda não revisado pelo autor.
+            Texto da edição consultada.
           </p>
         )}
       </header>
@@ -110,7 +109,7 @@ export default async function PaginaCapitulo({ params }: { params: Promise<Param
       </nav>
 
       <p className="font-sans text-xs leading-relaxed mt-8 text-[var(--ink-light)]">
-        J. N. Darby (1800–1882). Obras de domínio público. Tradução portuguesa pela Verdades Vivas.
+        J. N. Darby (1800–1882). Obras de domínio público.
       </p>
     </article>
   );

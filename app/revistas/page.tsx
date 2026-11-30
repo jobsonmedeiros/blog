@@ -22,7 +22,6 @@ export default async function PaginaRevistas() {
       <header className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <h1 className="text-2xl sm:text-3xl leading-tight" style={{ fontFamily: "'Artifakt Element Book', 'Crimson Pro', serif" }}>Revistas</h1>
-          <Link href="/admin/revistas" className="inline-flex min-h-10 items-center rounded-lg border border-[var(--parchment-dark)] px-2 sm:px-3 py-2 text-[11px] sm:text-xs text-[var(--gold)] transition-colors hover:bg-[var(--parchment-dark)]">Painel de tradução →</Link>
         </div>
         <p className="mt-2 text-[13px] sm:text-sm leading-relaxed text-[var(--ink-light)]">Expanda a revista e os volumes abaixo. Abra a leitura somente ao chegar ao artigo.</p>
         <nav aria-label="Guias de leitura" className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--parchment-dark)] pt-3 text-[13px] sm:text-sm text-[var(--gold)]">

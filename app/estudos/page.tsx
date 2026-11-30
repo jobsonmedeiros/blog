@@ -79,7 +79,7 @@ export default async function EstudosPage() {
       {/* Artigos */}
       <section className="mb-8 rounded-xl border border-[var(--parchment-dark)] bg-[var(--surface)] p-5">
         <h2 className="text-2xl">Escritos de J. N. Darby</h2>
-        <p className="mt-2 text-base text-[var(--ink-light)]">Consulte os artigos reunidos pela Verdades Vivas e os livros do autor, com referências em inglês identificadas.</p>
+        <p className="mt-2 text-base text-[var(--ink-light)]">Consulte os artigos e livros do autor, com acesso aos originais em inglês identificados.</p>
         <div className="font-sans mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--gold)]">
           <Link href="/estudos/darby" className="inline-flex min-h-10 items-center underline">Artigos de Darby →</Link>
           <Link href="/livros" className="inline-flex min-h-10 items-center underline">Livros →</Link>

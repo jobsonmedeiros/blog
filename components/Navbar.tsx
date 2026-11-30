@@ -14,7 +14,6 @@ const enderecos: ItemNavegacao[] = [
   { href: "/estudos", rotulo: "Estudos" },
   { href: "/livros", rotulo: "Livros" },
   { href: "/revistas", rotulo: "Revistas" },
-  { href: "/admin", rotulo: "Área do autor" },
 ];
 
 export default function MenuPrincipal() {
@@ -26,9 +25,14 @@ export default function MenuPrincipal() {
   const [saindo, definirSaindo] = useState(false);
   const [erroSaida, definirErroSaida] = useState('');
   const [aberto, definirAberto] = useState(false);
+  const iconeConta = <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M9 4H4v16h5M13 8l4 4-4 4M8 12h12" /></svg>;
+  const controleConta = sessao?.user ? <>
+    <Link href="/admin" onClick={() => definirAberto(false)} className="menu-link" aria-label="Área do autor" title="Área do autor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14Z" /></svg></Link>
+    <button type="button" onClick={sairDaConta} disabled={saindo} aria-label={saindo ? 'Saindo…' : 'Sair'} title="Sair" className="inline-flex min-h-11 min-w-11 items-center justify-center text-[var(--ink-light)] hover:text-[var(--gold)] disabled:opacity-50">{iconeConta}</button>
+  </> : <Link href="/login" onClick={() => definirAberto(false)} aria-label="Entrar" title="Entrar" className="inline-flex min-h-11 min-w-11 items-center justify-center text-[var(--ink-light)] hover:text-[var(--gold)]">{iconeConta}</Link>;
   const referenciaMenu = useRef<HTMLElement | null>(null);
   useFechamentoPainel(aberto, referenciaMenu, definirAberto);
-  const sairDaConta = async () => {
+  async function sairDaConta() {
     if (saindo) return;
     if (!window.dispatchEvent(new Event('ce-antes-sair', { cancelable: true }))) return;
     definirSaindo(true); definirErroSaida('');
@@ -39,7 +43,7 @@ export default function MenuPrincipal() {
       navegador.replace('/login'); navegador.refresh();
     } catch { definirErroSaida('Não foi possível sair agora. Tente novamente.'); }
     finally { definirSaindo(false); }
-  };
+  }
   useEffect(() => {
     const menu = referenciaMenu.current;
     if (!menu) return;
@@ -94,9 +98,7 @@ export default function MenuPrincipal() {
               </Link>
             </li>
           ))}
-          {sessao?.user && <li className="border-l border-[var(--parchment-dark)] pl-4">
-            <button type="button" onClick={sairDaConta} disabled={saindo} className="min-h-9 min-w-10 text-[var(--ink-light)] hover:text-[var(--gold)] disabled:opacity-50">{saindo ? 'Saindo…' : 'Sair'}</button>
-          </li>}
+          <li className="flex items-center">{controleConta}</li>
         </ul>
 
         {/* Mobile menu toggle */}
@@ -126,9 +128,7 @@ export default function MenuPrincipal() {
               </Link>
             </li>
           ))}
-          {sessao?.user && <li className="border-t border-[var(--parchment-dark)] pt-2">
-            <button type="button" onClick={sairDaConta} disabled={saindo} className="min-h-10 text-[var(--ink-light)] hover:text-[var(--gold)] disabled:opacity-50">{saindo ? 'Saindo…' : 'Sair'}</button>
-          </li>}
+          <li className="flex items-center border-t border-[var(--parchment-dark)] pt-2">{controleConta}</li>
         </ul>
       )}
       {erroSaida && <p role="alert" className="site-container pb-2 font-sans text-xs text-red-700">{erroSaida}</p>}

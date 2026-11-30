@@ -2,8 +2,8 @@ export type DarbyPortugueseVerse = {
   original: string; text: string; source: 'automatic'; attribution: string;
 };
 
-// MyMemory aceita até 500 bytes por consulta. Não divide caracteres UTF-8.
-export function translationChunks(text: string, maxBytes = 480): string[] {
+// Divide apenas frases que, sozinhas, excedem o limite do serviço.
+function dividirFraseLonga(text: string, maxBytes: number): string[] {
   const encoder = new TextEncoder();
   const chunks: string[] = [];
   let current = '';
@@ -16,6 +16,26 @@ export function translationChunks(text: string, maxBytes = 480): string[] {
       if (current && encoder.encode(current + character).length > maxBytes) { chunks.push(current); current = ''; }
       current += character;
     }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+// Mantém as frases juntas para não traduzir fragmentos como "by God." sem contexto.
+export function translationChunks(text: string, maxBytes = 480): string[] {
+  const encoder = new TextEncoder();
+  const frases = new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text.replace(/\s+/g, ' ').trim());
+  const chunks: string[] = [];
+  let current = '';
+  for (const { segment } of frases) {
+    const frase = segment.trim();
+    const candidate = current ? `${current} ${frase}` : frase;
+    if (encoder.encode(candidate).length <= maxBytes) { current = candidate; continue; }
+    if (current) chunks.push(current);
+    if (encoder.encode(frase).length <= maxBytes) { current = frase; continue; }
+    const partes = dividirFraseLonga(frase, maxBytes);
+    current = partes.pop() ?? '';
+    chunks.push(...partes);
   }
   if (current) chunks.push(current);
   return chunks;

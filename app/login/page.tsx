@@ -20,7 +20,11 @@ export default function PaginaLogin() {
     try {
       const { error: erroEntrada } = await authClient.signIn.email({ email: email.trim(), password });
       if (erroEntrada) {
-        definirErroCapturado("E-mail ou senha inválidos. Tente novamente.");
+        definirErroCapturado(erroEntrada.status === 401 || erroEntrada.code === 'INVALID_EMAIL_OR_PASSWORD'
+          ? "E-mail ou senha inválidos. Tente novamente."
+          : erroEntrada.code === 'EMAIL_NOT_VERIFIED'
+            ? "Confirme seu e-mail antes de entrar. Verifique a mensagem de confirmação na sua caixa de entrada."
+            : "O serviço de login está indisponível agora. Tente novamente em instantes.");
         return;
       }
       const destino = destinoAposLogin(new URLSearchParams(window.location.search).get('retorno'));
@@ -42,7 +46,7 @@ export default function PaginaLogin() {
           Entrar
         </h1>
         <p className="font-sans text-sm mb-7" style={{ color: "var(--ink-light)" }}>
-          Publique seus estudos de qualquer lugar.
+          Acesso reservado ao autor para editar estudos e traduções.
         </p>
 
         <form onSubmit={enviarFormulario} className="flex flex-col gap-4">

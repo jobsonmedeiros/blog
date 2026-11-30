@@ -4,6 +4,7 @@ import MenuPrincipal from "@/components/Navbar";
 import ReprodutorAmbiente from "@/components/AmbientPlayer";
 import RodapeSite from '@/components/RodapeSite';
 import { Analytics } from '@vercel/analytics/next';
+import PreviaLinksBiblicos from '@/components/PreviaLinksBiblicos';
 
 export const metadata: Metadata = {
   title: "Conforto das Escrituras",
@@ -29,6 +30,7 @@ export default function EstruturaPrincipal({ children }: { children: React.React
       </head>
       <body className="min-h-screen pb-20 md:pb-0" style={{ backgroundColor: "var(--parchment)" }}>
         <MenuPrincipal />
+        <PreviaLinksBiblicos />
         <main>{children}</main>
         <ReprodutorAmbiente />
         <Analytics />

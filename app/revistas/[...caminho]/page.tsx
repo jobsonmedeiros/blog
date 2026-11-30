@@ -16,7 +16,7 @@ export default async function PaginaDaRevista({ params }: { params: Promise<{ ca
   let pagina: PaginaRevista | null;
   let publicada: TextoRevista | null = null;
   try {
-    if (/\/la(?:c)?\d/.test(caminho)) publicada = await lerTraducaoPublicada(caminho);
+    if (/\/la(?:c)?\d/.test(caminho)) publicada = await lerTraducaoPublicada(caminho).catch(() => null);
     pagina = await carregarPaginaRevista(caminho).catch(erro => {
       if (!publicada) throw erro;
       return { caminho, titulo: publicada.tituloOriginal, texto: publicada.textoOriginal, autor: '', anteriores: [], itens: [] };
@@ -29,7 +29,6 @@ export default async function PaginaDaRevista({ params }: { params: Promise<{ ca
         {pagina.autor && <p className="font-sans text-sm text-[var(--ink-light)]">{pagina.autor}</p>}
         <div className="flex flex-wrap gap-5 mt-3 font-sans text-xs text-[var(--gold)]">
           <a href={`${ORIGEM_REVISTAS}${caminho}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Fonte original ↗</a>
-          <Link href={`/admin/revistas${caminho}`} className="underline underline-offset-4">Abrir no painel de tradução</Link>
         </div>
       </header>
       {pagina.itens.length ? <CatalogoRevistas itens={pagina.itens} /> : <LeitorRevista pagina={pagina} publicada={publicada} />}

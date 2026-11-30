@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { authClient } from "@/lib/auth/client";
+import { useProtecaoRascunho } from '@/components/useProtecaoRascunho';
 import { converterArtigoParaPainel, converterFormularioParaApi, type ArtigoDoPainel, type FormularioArtigo } from "@/lib/modelo-editor-artigo";
 import { articleCategoryError as validarTemaArtigo, BUILT_IN_ARTICLE_CATEGORIES as TEMAS_ORIGINAIS_DOS_ARTIGOS, canonicalArticleCategory as padronizarTemaArtigo, uniqueArticleCategories as listarTemasUnicos } from '@/lib/article-categories';
 
@@ -37,6 +38,10 @@ export default function EditorAdministrativo({ artigosIniciais, email }: Proprie
   const [enderecoInsercao, definirEnderecoInsercao] = useState("");
   const [descricaoImagem, definirDescricaoImagem] = useState("Descrição da imagem");
   const [erroInsercao, definirErroInsercao] = useState("");
+
+  useProtecaoRascunho(alteracoesPendentes || salvando, () => definirMensagem(
+    salvando ? 'Aguarde o salvamento antes de mudar de página.' : 'Salve o rascunho antes de mudar de página. Suas alterações ainda não foram salvas.',
+  ));
 
   useEffect(() => {
     if (!alteracoesPendentes) return;
@@ -202,7 +207,10 @@ export default function EditorAdministrativo({ artigosIniciais, email }: Proprie
       });
       const resultado = await resposta.json();
       if (!resposta.ok) {
-        if (resposta.status === 401) navegador.push("/login");
+        if (resposta.status === 401) {
+          definirMensagem('Sua sessão expirou. O texto continua neste editor. Entre novamente em outra aba e volte aqui para salvar.');
+          return;
+        }
         definirMensagem(resultado.error || "Não foi possível salvar o artigo.");
         return;
       }
@@ -227,7 +235,10 @@ export default function EditorAdministrativo({ artigosIniciais, email }: Proprie
       const resposta = await fetch(`/api/articles/${id}`, { method: "DELETE" });
       const resultado = await resposta.json();
       if (!resposta.ok) {
-        if (resposta.status === 401) navegador.push("/login");
+        if (resposta.status === 401) {
+          definirMensagem('Sua sessão expirou. Nenhum artigo foi excluído. Entre novamente em outra aba e volte aqui para continuar.');
+          return;
+        }
         definirMensagem(resultado.error || "Não foi possível excluir o artigo.");
         return;
       }
@@ -259,9 +270,9 @@ export default function EditorAdministrativo({ artigosIniciais, email }: Proprie
           <p className="font-sans text-sm mt-1" style={{ color: "var(--ink-light)" }}>{email}</p>
         </div>
         <div className="flex gap-3 items-center">
-          <Link href="/admin/revistas" onClick={(evento) => { if (alteracoesPendentes && !window.confirm('Descartar as alterações ainda não salvas?')) evento.preventDefault(); }} className="font-sans text-sm text-[var(--gold)]">Traduzir revistas</Link>
-          <Link href="/admin/livros" onClick={(evento) => { if (alteracoesPendentes && !window.confirm('Descartar as alterações ainda não salvas?')) evento.preventDefault(); }} className="font-sans text-sm text-[var(--gold)]">Traduzir livros</Link>
-          <Link href="/estudos" onClick={(evento) => { if (alteracoesPendentes && !window.confirm('Descartar as alterações ainda não salvas?')) evento.preventDefault(); }} className="font-sans text-sm" style={{ color: "var(--gold)" }}>Ver estudos ↗</Link>
+          <Link href="/admin/revistas" className="font-sans text-sm text-[var(--gold)]">Traduzir revistas</Link>
+          <Link href="/admin/livros" className="font-sans text-sm text-[var(--gold)]">Traduzir livros</Link>
+          <Link href="/estudos" className="font-sans text-sm" style={{ color: "var(--gold)" }}>Ver estudos ↗</Link>
           <button disabled={saindo || salvando} onClick={sairDaConta} className="font-sans text-sm" style={{ color: "var(--ink-light)" }}>Sair</button>
         </div>
       </div>
