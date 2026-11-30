@@ -1,22 +1,32 @@
 "use client";
 import { useEffect, useState } from 'react';
 import type { DarbyPortugueseVerse as VersiculoDarbyPortugues } from '@/lib/darby-translation';
+import { normalizarTraducaoDarby } from '@/lib/darby-translation';
 
 type VersiculoOriginal = { verse: number; text: string; omitted?: boolean };
 const memoriaTraducoes = new Map<string, VersiculoDarbyPortugues>();
 
-async function traduzirVersiculo(livroSolicitado: number, capituloSolicitado: number, versiculoOriginal: VersiculoOriginal, sinalCancelamento: AbortSignal): Promise<VersiculoDarbyPortugues> {
-  const chave = `ce-darby-pt-v1:${livroSolicitado}:${capituloSolicitado}:${versiculoOriginal.verse}`;
-  let trechoEmCache = memoriaTraducoes.get(chave);
-  try { trechoEmCache ??= JSON.parse(localStorage.getItem(chave) || 'null'); } catch { /* cache opcional */ }
-  if (trechoEmCache?.original === versiculoOriginal.text && trechoEmCache.text?.trim() && trechoEmCache.source === 'automatic') return trechoEmCache;
-  const resposta = await fetch('/api/biblia/darby/traduzir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ livro: livroSolicitado, capitulo: capituloSolicitado, versiculo: versiculoOriginal.verse }), signal: sinalCancelamento });
-  const resultado = await resposta.json();
-  if (!resposta.ok) throw new Error(resultado.error || 'Não foi possível traduzir o trecho.');
-  if (resultado.original !== versiculoOriginal.text || typeof resultado.text !== 'string' || !resultado.text.trim() || resultado.source !== 'automatic') throw new Error('A tradução retornada não corresponde ao trecho solicitado.');
-  if (memoriaTraducoes.size >= 2000) memoriaTraducoes.delete(memoriaTraducoes.keys().next().value!);
+function guardarTraducao(chave: string, resultado: VersiculoDarbyPortugues) {
+  if (!memoriaTraducoes.has(chave) && memoriaTraducoes.size >= 2000) memoriaTraducoes.delete(memoriaTraducoes.keys().next().value!);
   memoriaTraducoes.set(chave, resultado);
   try { localStorage.setItem(chave, JSON.stringify(resultado)); } catch { /* limite do navegador: mantém o cache em memória */ }
+}
+
+async function traduzirVersiculo(livroSolicitado: number, capituloSolicitado: number, versiculoOriginal: VersiculoOriginal, sinalCancelamento: AbortSignal): Promise<VersiculoDarbyPortugues> {
+  const chave = `ce-darby-pt-v1:${livroSolicitado}:${capituloSolicitado}:${versiculoOriginal.verse}`;
+  let trechoEmCache: unknown = memoriaTraducoes.get(chave);
+  try { trechoEmCache ??= JSON.parse(localStorage.getItem(chave) || 'null'); } catch { /* cache opcional */ }
+  const cacheLimpo = normalizarTraducaoDarby(trechoEmCache, versiculoOriginal.text);
+  if (cacheLimpo) {
+    guardarTraducao(chave, cacheLimpo);
+    return cacheLimpo;
+  }
+  const resposta = await fetch('/api/biblia/darby/traduzir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ livro: livroSolicitado, capitulo: capituloSolicitado, versiculo: versiculoOriginal.verse }), signal: sinalCancelamento });
+  const dados = await resposta.json();
+  if (!resposta.ok) throw new Error(dados.error || 'Não foi possível traduzir o trecho.');
+  const resultado = normalizarTraducaoDarby(dados, versiculoOriginal.text);
+  if (!resultado) throw new Error('A tradução retornada não corresponde ao trecho solicitado.');
+  guardarTraducao(chave, resultado);
   return resultado;
 }
 

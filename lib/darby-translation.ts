@@ -43,9 +43,30 @@ export function translationChunks(text: string, maxBytes = 480): string[] {
 
 export function plainTranslation(text: string): string {
   const named: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
-  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (entity, key: string) => {
-    if (key[0] !== '#') return named[key.toLowerCase()] ?? entity;
-    const code = key[1].toLowerCase() === 'x' ? parseInt(key.slice(2), 16) : parseInt(key.slice(1), 10);
-    return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-  }).trim();
+  let texto = text;
+  // O serviço também pode devolver marcações XLIFF (<g id="1">), inclusive codificadas.
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const decodificado = texto.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (entity, key: string) => {
+      if (key[0] !== '#') return named[key.toLowerCase()] ?? entity;
+      const code = key[1].toLowerCase() === 'x' ? parseInt(key.slice(2), 16) : parseInt(key.slice(1), 10);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+    });
+    if (decodificado === texto) break;
+    texto = decodificado;
+  }
+  return texto.replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?[a-z][^<>]*>/gi, '').trim();
+}
+
+export function normalizarTraducaoDarby(valor: unknown, original: string): DarbyPortugueseVerse | null {
+  if (!valor || typeof valor !== 'object') return null;
+  const dados = valor as Record<string, unknown>;
+  if (dados.original !== original || dados.source !== 'automatic' || typeof dados.text !== 'string') return null;
+  const text = plainTranslation(dados.text);
+  if (!text) return null;
+  return {
+    original, text, source: 'automatic',
+    attribution: typeof dados.attribution === 'string' ? dados.attribution : 'MyMemory / Translated — auxílio de leitura automático, sem revisão',
+  };
 }

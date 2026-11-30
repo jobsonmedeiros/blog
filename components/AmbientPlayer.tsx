@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from 'next/navigation';
-import { createAmbientSession as criarSessaoAmbiente, stopAmbientSession as pararSessaoAmbiente, type AmbientSession as SessaoAudio } from '@/lib/ambient-audio';
 import ambientesGravados from '@/public/ambientes/catalogo.json';
 import Link from 'next/link';
 import catalogoHinar from "../public/hinar-playlist.json";
 import { useFechamentoPainel } from '@/components/useDismissiblePanel';
-import { enderecoDoHino, indiceVizinho, reproduzirHino } from '@/lib/reproducao-hinos';
+import { enderecoDoHino, indiceVizinho, reproduzirAudio } from '@/lib/reproducao-hinos';
 
 type HinoDoCatalogo = {
   number: number;
@@ -74,12 +73,12 @@ export default function ReprodutorAmbiente() {
   const [abaPainel, definirAbaPainel] = useState<'hinos' | 'ambientes'>('hinos');
 
   const referenciaAudio = useRef<HTMLAudioElement | null>(null);
-  const referenciaSessaoAudio = useRef<SessaoAudio | null>(null);
   const referenciaReprodutor = useRef<HTMLDivElement | null>(null);
   useFechamentoPainel(aberto, referenciaReprodutor, definirAberto);
 
   const hino = HINOS_DO_CATALOGO[indiceHino];
-  const enderecoAudio = enderecoDoHino(hino, tipoAudio);
+  const enderecoAmbiente = (indice: number) => `/ambientes/${ambientesGravados[indice].arquivo}?v=${ambientesGravados[indice].revisao}`;
+  const enderecoAudio = fonte === 'hinar' ? enderecoDoHino(hino, tipoAudio) : enderecoAmbiente(fonte);
   const cantadoDisponivel = Boolean(hino.cantadoUrl);
 
   // Só o volume é restaurado: uma nova visita começa no hino 001 cantado.
@@ -94,12 +93,6 @@ export default function ReprodutorAmbiente() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  useEffect(() => {
-    return () => {
-      pararSessaoAmbiente(referenciaSessaoAudio.current);
-    };
-  }, []);
-
   // Inicializa a fonte sem reiniciar uma troca que já começou no evento do player.
   useEffect(() => {
     const elementoAudio = referenciaAudio.current;
@@ -109,86 +102,59 @@ export default function ReprodutorAmbiente() {
 
   useEffect(() => {
     if (referenciaAudio.current) referenciaAudio.current.volume = volume;
-    if (referenciaSessaoAudio.current) referenciaSessaoAudio.current.master.gain.value = volume;
   }, [volume]);
 
-  const pararAmbiente = () => {
-    pararSessaoAmbiente(referenciaSessaoAudio.current);
-    referenciaSessaoAudio.current = null;
-  };
-
-  const tocarAmbiente = (trilha: number) => {
-    referenciaAudio.current?.pause();
-    pararAmbiente();
-    // Desbloqueia o áudio ainda no toque do visitante. O arquivo é baixado depois.
-    const contextoAudio = new AudioContext({ sampleRate: 24000 });
-    const retomada = contextoAudio.resume();
-    const sessao = criarSessaoAmbiente(contextoAudio, trilha, volume);
-    referenciaSessaoAudio.current = sessao;
-    definirErroAudio("");
-    definirCarregandoAudio(true);
-    definirTocando(true);
-    void Promise.all([retomada, sessao.pronta]).then(() => {
-      if (referenciaSessaoAudio.current === sessao && !sessao.encerrada) definirCarregandoAudio(false);
-    }).catch(() => {
-      if (referenciaSessaoAudio.current !== sessao || sessao.encerrada) return;
-      pararAmbiente(); definirCarregandoAudio(false); definirTocando(false);
-      definirErroAudio('Não foi possível carregar o ambiente. Toque novamente para tentar.');
-    });
-  };
-
-  async function tocarHinar(endereco = enderecoAudio) {
+  const tocarAudio = useCallback(async (endereco: string, repetir: boolean) => {
     const elementoAudio = referenciaAudio.current;
     if (!elementoAudio) return;
-    pararAmbiente();
     definirErroAudio("");
     definirCarregandoAudio(false);
     elementoAudio.volume = volume;
     try {
-      await reproduzirHino(elementoAudio, endereco);
+      // Um único player nativo mantém a reprodução e o loop também em segundo plano.
+      const navegador = navigator as Navigator & { audioSession?: { type: string } };
+      try { if (navegador.audioSession) navegador.audioSession.type = 'playback'; } catch { /* API opcional. */ }
+      await reproduzirAudio(elementoAudio, endereco, repetir);
     } catch (erroCapturado) {
       if ((erroCapturado as DOMException)?.name !== "AbortError") {
         definirTocando(false);
         definirCarregandoAudio(false);
         definirErroAudio((erroCapturado as DOMException)?.name === 'NotAllowedError'
           ? 'O navegador interrompeu a reprodução. Toque em reproduzir para continuar.'
-          : 'Não foi possível tocar este hino. Tente novamente ou avance para o próximo.');
+          : 'Não foi possível tocar este áudio. Tente novamente ou escolha outra faixa.');
       }
     }
-  }
+  }, [volume]);
 
-  const pausar = () => {
+  const pausar = useCallback(() => {
     referenciaAudio.current?.pause();
-    pararAmbiente();
     definirTocando(false);
     definirCarregandoAudio(false);
-  };
+  }, []);
 
   const alternar = () => {
     if (tocando) pausar();
-    else if (fonte === "hinar") void tocarHinar();
-    else tocarAmbiente(fonte);
+    else void tocarAudio(enderecoAudio, fonte !== 'hinar');
   };
 
   const escolherFonte = (nova: Fonte) => {
     definirFonte(nova);
-    if (nova === "hinar") void tocarHinar();
-    else tocarAmbiente(nova);
+    void tocarAudio(nova === 'hinar' ? enderecoDoHino(hino, tipoAudio) : enderecoAmbiente(nova), nova !== 'hinar');
   };
 
-  const trocarHino = (variacao: 1 | -1, continuar = tocando && fonte === "hinar") => {
+  const trocarHino = useCallback((variacao: 1 | -1, continuar = tocando && fonte === "hinar") => {
     const proximo = indiceVizinho(indiceHino, variacao, HINOS_DO_CATALOGO.length);
     definirTempo({ atual: 0, total: 0 });
     definirErroAudio('');
     definirIndiceHino(proximo);
-    if (continuar) void tocarHinar(enderecoDoHino(HINOS_DO_CATALOGO[proximo], tipoAudio));
-  };
+    if (continuar) void tocarAudio(enderecoDoHino(HINOS_DO_CATALOGO[proximo], tipoAudio), false);
+  }, [fonte, indiceHino, tipoAudio, tocando, tocarAudio]);
 
   const trocarTipoAudio = (novoTipo: TipoAudio) => {
     if (novoTipo === "cantado" && !cantadoDisponivel) return;
     if (novoTipo === tipoAudio) return;
     definirTipoAudio(novoTipo);
-    if (tocando && fonte === 'hinar') void tocarHinar(enderecoDoHino(hino, novoTipo));
+    if (tocando && fonte === 'hinar') void tocarAudio(enderecoDoHino(hino, novoTipo), false);
   };
 
   const mudarVolume = (novo: number) => {
@@ -198,13 +164,39 @@ export default function ReprodutorAmbiente() {
 
   const buscarPosicao = (segundos: number) => {
     const elementoAudio = referenciaAudio.current;
-    if (elementoAudio && Number.isFinite(elementoAudio.duration)) elementoAudio.currentTime = segundos;
+    if (fonte === 'hinar' && elementoAudio && Number.isFinite(elementoAudio.duration)) elementoAudio.currentTime = segundos;
   };
 
   const rotuloAtual =
     fonte === "hinar"
       ? `Hino ${String(hino.number).padStart(3, "0")} · ${hino.title}`
       : AMBIENTES[fonte].label;
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const sessao = navigator.mediaSession;
+    if (typeof MediaMetadata !== 'undefined') sessao.metadata = new MediaMetadata({
+      title: rotuloAtual,
+      artist: fonte === 'hinar' ? `Hinar.io · ${tipoAudio === 'cantado' ? 'Cantado' : 'Instrumental'}` : 'Sons ambientes',
+      album: 'Conforto das Escrituras',
+    });
+    sessao.playbackState = tocando ? 'playing' : 'paused';
+    const acoes: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+      ['play', () => { void tocarAudio(enderecoAudio, fonte !== 'hinar'); }],
+      ['pause', pausar],
+      ['stop', pausar],
+      ['previoustrack', fonte === 'hinar' ? () => trocarHino(-1, true) : null],
+      ['nexttrack', fonte === 'hinar' ? () => trocarHino(1, true) : null],
+    ];
+    for (const [acao, tratar] of acoes) {
+      try { sessao.setActionHandler(acao, tratar); } catch { /* Alguns navegadores não oferecem todas as ações. */ }
+    }
+    return () => {
+      for (const [acao] of acoes) {
+        try { sessao.setActionHandler(acao, null); } catch { /* Ação indisponível. */ }
+      }
+    };
+  }, [enderecoAudio, fonte, pausar, rotuloAtual, tipoAudio, tocando, tocarAudio, trocarHino]);
 
   return (
     <div
@@ -216,25 +208,24 @@ export default function ReprodutorAmbiente() {
       <audio
         ref={referenciaAudio}
         preload="none"
+        playsInline
         onPlay={() => definirTocando(true)}
         onPause={() => {
-          // Ao trocar para um som ambiente, o hino pausa mas a música continua.
-          if (!referenciaSessaoAudio.current && referenciaAudio.current?.paused) definirTocando(false);
+          if (referenciaAudio.current?.paused) definirTocando(false);
         }}
-        onWaiting={() => { if (fonte === 'hinar') definirCarregandoAudio(true); }}
-        onPlaying={() => { if (fonte === 'hinar') { definirCarregandoAudio(false); definirTocando(true); } }}
-        onCanPlay={() => { if (fonte === 'hinar') definirCarregandoAudio(false); }}
-        onLoadedMetadata={(evento) => definirTempo({ atual: 0, total: evento.currentTarget.duration })}
-        onTimeUpdate={(evento) =>
-          definirTempo({ atual: evento.currentTarget.currentTime, total: evento.currentTarget.duration })
-        }
+        onWaiting={() => definirCarregandoAudio(true)}
+        onPlaying={() => { definirCarregandoAudio(false); definirTocando(true); }}
+        onCanPlay={() => definirCarregandoAudio(false)}
+        onLoadedMetadata={(evento) => { if (fonte === 'hinar') definirTempo({ atual: 0, total: evento.currentTarget.duration }); }}
+        onTimeUpdate={(evento) => {
+          if (fonte === 'hinar') definirTempo({ atual: evento.currentTarget.currentTime, total: evento.currentTarget.duration });
+        }}
         onEnded={() => { if (fonte === 'hinar') trocarHino(1, true); }}
         onError={() => {
-          if (fonte !== 'hinar') return;
           definirCarregandoAudio(false);
           if (referenciaAudio.current?.getAttribute("src")) {
             definirTocando(false);
-            definirErroAudio("Não foi possível carregar este hino. Tente o próximo.");
+            definirErroAudio("Não foi possível carregar este áudio. Tente novamente ou escolha outra faixa.");
           }
         }}
         className="hidden"
@@ -255,14 +246,14 @@ export default function ReprodutorAmbiente() {
           >
             Música para leitura
           </p>
-          <button type="button" onClick={() => definirAberto(false)} aria-label="Fechar player" title="Fechar player" className="flex min-h-9 min-w-9 items-center justify-center rounded-full text-xl text-[var(--ink)] hover:bg-[var(--parchment-dark)]">
+          <button type="button" onClick={() => definirAberto(false)} aria-label="Fechar player" title="Fechar player" className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-xl text-[var(--ink)] hover:bg-[var(--parchment-dark)]">
             <span aria-hidden="true">×</span>
           </button>
           </div>
 
           <div role="group" aria-label="Escolher controles de áudio" className="grid grid-cols-2 gap-1 mb-2 font-sans text-xs">
-            <button type="button" aria-pressed={abaPainel === 'hinos'} aria-controls="controles-hinos" onClick={() => definirAbaPainel('hinos')} className={`min-h-8 rounded px-2 py-1 ${abaPainel === 'hinos' ? 'bg-[var(--parchment-dark)] text-[var(--gold)]' : 'text-[var(--ink-light)]'}`}>Hinos</button>
-            <button type="button" aria-pressed={abaPainel === 'ambientes'} aria-controls="controles-ambientes" onClick={() => definirAbaPainel('ambientes')} className={`min-h-8 rounded px-2 py-1 ${abaPainel === 'ambientes' ? 'bg-[var(--parchment-dark)] text-[var(--gold)]' : 'text-[var(--ink-light)]'}`}>Sons ambientes</button>
+            <button type="button" aria-pressed={abaPainel === 'hinos'} aria-controls="controles-hinos" onClick={() => definirAbaPainel('hinos')} className={`min-h-11 rounded px-2 py-1 ${abaPainel === 'hinos' ? 'bg-[var(--parchment-dark)] text-[var(--gold)]' : 'text-[var(--ink-light)]'}`}>Hinos</button>
+            <button type="button" aria-pressed={abaPainel === 'ambientes'} aria-controls="controles-ambientes" onClick={() => definirAbaPainel('ambientes')} className={`min-h-11 rounded px-2 py-1 ${abaPainel === 'ambientes' ? 'bg-[var(--parchment-dark)] text-[var(--gold)]' : 'text-[var(--ink-light)]'}`}>Sons ambientes</button>
           </div>
 
           <section
@@ -279,7 +270,7 @@ export default function ReprodutorAmbiente() {
             <button
               type="button"
               onClick={() => escolherFonte("hinar")}
-              className="font-sans text-xs text-left shrink-0"
+              className="min-h-11 font-sans text-xs text-left shrink-0"
               style={{ color: fonte === "hinar" ? "var(--gold)" : "var(--ink)", fontWeight: 600 }}
               aria-pressed={fonte === "hinar"}
             >
@@ -301,8 +292,8 @@ export default function ReprodutorAmbiente() {
               step={1}
               value={Math.min(tempo.atual, tempo.total || 0)}
               onChange={(evento) => buscarPosicao(Number(evento.target.value))}
-              disabled={!tempo.total}
-              className="block w-full h-4 accent-amber-700"
+              disabled={fonte !== 'hinar' || !tempo.total}
+              className="block w-full h-11 accent-amber-700"
             />
             <div
               className="flex justify-between font-sans text-[10px] mb-1 tabular-nums"
@@ -317,7 +308,7 @@ export default function ReprodutorAmbiente() {
               {(['cantado', 'instrumental'] as const).map(tipo => {
                 const ativo = tipo === 'cantado' ? tipoAudio === 'cantado' && cantadoDisponivel : tipoAudio === 'instrumental' || !cantadoDisponivel;
                 return <button key={tipo} type="button" onClick={() => trocarTipoAudio(tipo)} disabled={tipo === 'cantado' && !cantadoDisponivel} aria-pressed={ativo}
-                  className="min-h-8 font-sans text-[11px] px-1.5 py-1 rounded border"
+                  className="min-h-11 font-sans text-[11px] px-1.5 py-1 rounded border"
                   style={{ borderColor: 'var(--gold)', color: ativo ? 'white' : 'var(--gold)', background: ativo ? 'var(--gold)' : 'transparent' }}>
                   {tipo === 'cantado' ? 'Cantado' : 'Instrumental'}
                 </button>;
@@ -328,7 +319,7 @@ export default function ReprodutorAmbiente() {
                 type="button"
                 onClick={() => trocarHino(-1)}
                 aria-label="Hino anterior"
-                className="w-7 h-8 rounded-full border flex items-center justify-center"
+                className="w-11 h-11 rounded-full border flex items-center justify-center"
                 style={{ borderColor: "var(--gold)", color: "var(--gold)" }}
               >
                 <Icone nome="prev" />
@@ -337,7 +328,7 @@ export default function ReprodutorAmbiente() {
                 type="button"
                 onClick={() => (tocando && fonte === "hinar" ? pausar() : escolherFonte("hinar"))}
                 aria-label={tocando && fonte === "hinar" ? "Pausar hino" : "Tocar hino"}
-                className="w-8 h-8 rounded-full flex items-center justify-center"
+                className="w-11 h-11 rounded-full flex items-center justify-center"
                 style={{ background: "var(--gold)", color: "white" }}
               >
                 <Icone nome={tocando && fonte === "hinar" ? "pause" : "play"} />
@@ -346,7 +337,7 @@ export default function ReprodutorAmbiente() {
                 type="button"
                 onClick={() => trocarHino(1)}
                 aria-label="Próximo hino"
-                className="w-7 h-8 rounded-full border flex items-center justify-center"
+                className="w-11 h-11 rounded-full border flex items-center justify-center"
                 style={{ borderColor: "var(--gold)", color: "var(--gold)" }}
               >
                 <Icone nome="next" />
@@ -358,7 +349,7 @@ export default function ReprodutorAmbiente() {
               href={hino.pageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-sans text-[10px] inline-block mt-1"
+              className="font-sans text-[10px] inline-flex min-h-11 items-center mt-1"
               style={{ color: "var(--gold)", textDecoration: "underline" }}
             >
               Ver no Hinar.io ↗
@@ -381,7 +372,7 @@ export default function ReprodutorAmbiente() {
                   type="button"
                   onClick={() => escolherFonte(indice as Fonte)}
                   aria-pressed={ativo}
-                  className="min-h-8 font-sans text-xs text-left px-1.5 py-1 rounded transition-colors"
+                  className="min-h-11 font-sans text-xs text-left px-1.5 py-1 rounded transition-colors"
                   style={{
                     background: ativo ? "var(--parchment-dark)" : "transparent",
                     color: ativo ? "var(--gold)" : "var(--ink)",
@@ -412,7 +403,7 @@ export default function ReprodutorAmbiente() {
               step={0.05}
               value={volume}
               onChange={(evento) => mudarVolume(Number(evento.target.value))}
-              className="flex-1 accent-amber-700"
+              className="min-w-0 h-11 flex-1 accent-amber-700"
               aria-label="Volume"
             />
           </div>
@@ -438,7 +429,7 @@ export default function ReprodutorAmbiente() {
           onClick={alternar}
           title={tocando ? "Pausar música" : "Tocar música"}
           aria-label={tocando ? "Pausar música" : "Tocar música"}
-          className="w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all"
+          className="w-11 h-11 rounded-full shadow-lg flex items-center justify-center transition-all"
           style={{ background: "var(--gold)", color: "white", fontSize: "1rem" }}
         >
           <Icone nome={tocando ? "pause" : "play"} />
@@ -450,7 +441,7 @@ export default function ReprodutorAmbiente() {
           aria-label="Escolher música"
           aria-expanded={aberto}
           aria-controls="painel-musica"
-          className="w-10 h-10 rounded-full shadow-lg flex items-center justify-center"
+          className="w-11 h-11 rounded-full shadow-lg flex items-center justify-center"
           style={{ background: "var(--ink)", color: "var(--gold-light)", fontSize: "1.1rem" }}
         >
           {tocando ? <span className="animate-pulse-soft">♫</span> : "♫"}

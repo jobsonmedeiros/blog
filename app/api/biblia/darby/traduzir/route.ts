@@ -27,7 +27,9 @@ async function translateOriginal(original: string): Promise<DarbyPortugueseVerse
     if (!response.ok || Number(result.responseStatus) !== 200 || typeof result.responseData?.translatedText !== 'string' || !result.responseData.translatedText.trim()) {
       throw new TranslationFailure('A tradução automática está indisponível. O original em inglês continua disponível.');
     }
-    translated.push(plainTranslation(result.responseData.translatedText));
+    const textoLimpo = plainTranslation(result.responseData.translatedText);
+    if (!textoLimpo) throw new TranslationFailure('O tradutor não retornou texto legível. O original em inglês continua disponível.');
+    translated.push(textoLimpo);
   }
   return { original, text: translated.join(' '), source: 'automatic', attribution: 'MyMemory / Translated — auxílio de leitura automático, sem revisão' };
 }
