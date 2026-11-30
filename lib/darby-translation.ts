@@ -59,11 +59,16 @@ export function plainTranslation(text: string): string {
     .replace(/<\/?[a-z][^<>]*>/gi, '').trim();
 }
 
-export function normalizarTraducaoDarby(valor: unknown, original: string): DarbyPortugueseVerse | null {
+export function normalizarTraducaoDarby(valor: unknown, original: string, versiculo?: number): DarbyPortugueseVerse | null {
   if (!valor || typeof valor !== 'object') return null;
   const dados = valor as Record<string, unknown>;
   if (dados.original !== original || dados.source !== 'automatic' || typeof dados.text !== 'string') return null;
-  const text = plainTranslation(dados.text);
+  let text = plainTranslation(dados.text);
+  // O tradutor pode repetir o número que o leitor já apresenta em sobrescrito.
+  // Preserva quantidades que fazem parte do original, inclusive escritas por extenso.
+  const numeroNoOriginal = /^(?:\d|zero\b|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|eleven\b|twelve\b|thirteen\b|fourteen\b|fifteen\b|sixteen\b|seventeen\b|eighteen\b|nineteen\b|twenty\b|thirty\b|forty\b|fifty\b|sixty\b|seventy\b|eighty\b|ninety\b|hundred\b|thousand\b|first\b|second\b|third\b)/i.test(original.trim());
+  const prefixo = text.match(/^(\d+)\s+/);
+  if (!numeroNoOriginal && prefixo?.[1] === String(versiculo)) text = text.slice(prefixo[0].length).trim();
   if (!text) return null;
   return {
     original, text, source: 'automatic',
